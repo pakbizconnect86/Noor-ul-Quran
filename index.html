@@ -38,9 +38,9 @@ function play(urls){
 function say(text){
  stop();
  if(!synth){alert('Your browser does not support speech. Use the full alphabet recording or another browser.');return}
- const id=run;
+ const id=run;let started=false;
  const speak=()=>{
-  if(id!==run)return;
+  if(id!==run||started)return;started=true;
   const voices=synth.getVoices();
   const voice=voices.find(v=>/^ar([-_]|$)/i.test(v.lang))||voices.find(v=>v.lang.toLowerCase().startsWith('ar'));
   if(!voice){alert('Arabic speech voice is not installed on this phone. Install/enable an Arabic text-to-speech voice in Android settings, or use the full alphabet recording.');return}
