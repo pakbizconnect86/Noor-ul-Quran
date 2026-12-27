@@ -55,7 +55,7 @@ function say(text){
   next()
  };
  if(synth.getVoices().length)speak();
- else {synth.onvoiceschanged=()=>{synth.onvoiceschanged=null;speak()};setTimeout(()=>{if(id===run&&synth.getVoices().length)speak()},900)}
+ else {synth.onvoiceschanged=()=>{synth.onvoiceschanged=null;speak()};setTimeout(()=>{if(id===run)speak()},900)}
 }
 async function get(u){const r=await fetch(u);if(!r.ok)throw 0;return r.json()}
 async function getHadith(edition,no){
