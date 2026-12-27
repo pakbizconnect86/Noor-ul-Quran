@@ -1,0 +1,108 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Noor-ul-Quran</title>
+<link href="https://fonts.googleapis.com/css2?family=Amiri+Quran&family=Noto+Nastaliq+Urdu&family=Nunito+Sans:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--g:#0b4d3b;--au:#b8892d;--bg:#fff;--card:#f2f7f4;--ink:#14241e;--h:#0b4d3b}
+@media(prefers-color-scheme:dark){:root{--bg:#0d1f19;--card:#152d25;--ink:#eaf2ee;--h:#e3bd6a}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 'Nunito Sans',sans-serif;padding-bottom:90px}
+[lang=ur]{font-family:'Noto Nastaliq Urdu',serif;line-height:2.3}.ar{font:28px/2.4 'Amiri Quran',serif;direction:rtl;text-align:right;margin:4px 0}
+header{display:flex;gap:6px;align-items:center;background:var(--g);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 14px 10px}header b{flex:1;color:#f0d28a;font-size:19px}
+main{max-width:640px;margin:auto;padding:14px}h2,h3{color:var(--h);margin:14px 0 8px}
+.card{background:var(--card);border-radius:14px;padding:14px;margin:10px 0}
+.arch{border:2px solid var(--au);border-radius:50% 50% 14px 14px/110px 110px 14px 14px;padding:56px 16px 14px;text-align:center}.arch .ar{text-align:center}
+button,select,input,textarea{font:inherit;border-radius:10px;border:1px solid var(--au);padding:9px 12px;background:var(--bg);color:var(--ink)}
+input,textarea{width:100%;margin:4px 0}button{cursor:pointer}button.p{background:var(--g);color:#fff}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;direction:rtl}.grid button{font:34px/1.9 'Amiri Quran',serif;padding:4px}
+.item{display:block;width:100%;text-align:start;margin:6px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:var(--g);padding-bottom:env(safe-area-inset-bottom)}nav button{flex:1;background:none;border:0;color:#fff;font-size:12px;padding:10px 2px;border-radius:0}nav .on{color:#f0d28a;border-top:3px solid var(--au)}
+progress{width:100%;accent-color:var(--au)}.teach .ar{font-size:44px}.teach main{font-size:20px}.teach .grid{grid-template-columns:repeat(2,1fr)}.teach .grid button{font-size:64px}.teach .tr{display:none}
+</style></head><body>
+<header><b>Noor-ul-Quran</b><select id="lang" aria-label="Language"><option value="0">English</option><option value="1">اردو</option><option value="2">العربية</option></select><button id="mode"></button></header>
+<main id="m"></main><nav id="nav"></nav>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script><script src="config.js"></script>
+<script>
+const $=s=>document.querySelector(s),m=$('#m'),API='https://api.alquran.cloud/v1/';
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const store={get:(k,d)=>{try{return JSON.parse(localStorage[k])??d}catch{return d}},set:(k,v)=>{try{localStorage[k]=JSON.stringify(v)}catch{}}};
+let L=+store.get('lang',0),teach=store.get('teach',false),tab='home',user=null,admin=false,done=new Set(store.get('done',[])),dbl=[],surahs,run=0;
+const t=(en,ur,ar)=>[en,ur,ar][L];
+const sb=window.NOOR?.url&&window.supabase?supabase.createClient(NOOR.url,NOOR.key):null;
+const player=new Audio();
+function stop(){player.pause();speechSynthesis?.cancel();run++}
+function play(urls){stop();const id=run,list=teach?urls.flatMap(u=>[u,u,u]):urls;let i=0;const next=()=>{if(id!==run||i>=list.length)return;player.src=list[i++];player.play().catch(()=>{})};player.onended=next;next()}
+function say(text){stop();if(!window.speechSynthesis)return alert('No speech support');const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('ar'));for(let i=0;i<(teach?3:1);i++){const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=.7;if(v)u.voice=v;speechSynthesis.speak(u)}}
+async function get(u){const r=await fetch(u);if(!r.ok)throw 0;return r.json()}
+const load=()=>m.innerHTML='<p>…</p>';
+const fail=()=>{m.innerHTML=`<p class="card">${t('Could not load. Check your internet and try again.','لوڈ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔','تعذر التحميل. تحقق من الإنترنت.')}</p><button onclick="render()">↻</button>`};
+const eds=()=>'/editions/quran-uthmani,ur.jalandhry,en.sahih,ar.muyassar,ar.alafasy';
+function verse(a,u,e,at,au){const tr=L==1?u:L==2?at:e;return `<p class="ar" lang="ar">${esc(a.text)} ﴿${a.numberInSurah}﴾</p><p class="tr" ${L==1?'lang="ur" dir="rtl"':L==2?'lang="ar" dir="rtl"':''}>${esc(tr.text)}</p><button data-play="${esc(au.audio)}">▶</button>`}
+async function ayah(ref,el){try{const [a,u,e,at,au]=(await get(API+'ayah/'+ref+eds())).data;el.innerHTML=verse(a,u,e,at,au)+` <small>${esc(a.surah.englishName)} ${a.surah.number}:${a.numberInSurah}</small>`}catch{el.textContent=t('Ayah unavailable offline','آیت دستیاب نہیں','الآية غير متاحة')}}
+async function mark(k){done.add(k);store.set('done',[...done]);if(user)await sb.from('progress').upsert({item:k})}
+const doneBtn=k=>`<button class="p" data-done="${k}">${done.has(k)?'✓ '+t('Completed','مکمل','مكتمل'):t('Mark complete','مکمل کریں','أتممت')}</button>`;
+
+const letters='ا Alif,ب Ba,ت Ta,ث Tha,ج Jeem,ح Ha,خ Kha,د Dal,ذ Dhal,ر Ra,ز Zay,س Seen,ش Sheen,ص Sad,ض Dad,ط Taa,ظ Zaa,ع Ain,غ Ghain,ف Fa,ق Qaf,ك Kaf,ل Lam,م Meem,ن Noon,ه Haa,و Waw,ي Ya'.split(',').map(x=>x.split(' '));
+const names='أَلِف بَاء تَاء ثَاء جِيم حَاء خَاء دَال ذَال رَاء زَاي سِين شِين صَاد ضَاد طَاء ظَاء عَيْن غَيْن فَاء قَاف كَاف لَام مِيم نُون هَاء وَاو يَاء'.split(' ');
+const marks=[['Letters','حروف','الحروف',''],['Fatha','زبر','الفتحة','\u064E'],['Kasra','زیر','الكسرة','\u0650'],['Damma','پیش','الضمة','\u064F'],['Sukun','جزم','السكون','\u0652'],['Tanween','تنوین','التنوين','\u064B'],['Shadda','تشدید','الشدة','\u0651\u064E']];
+let qm=0;
+const L_=(track,id,en,ur,ar,ben,bur,bar,ay)=>({track,id,title_en:en,title_ur:ur,title_ar:ar,body_en:ben,body_ur:bur,body_ar:bar,ayah:ay});
+const base=[
+L_('lesson','s1','Learn the letters','حروف سیکھیں','تعلم الحروف','Open Qaida. Listen to each letter and repeat it.','قاعدہ کھولیں، ہر حرف سنیں اور دہرائیں۔','افتح القاعدة واستمع ثم ردد.'),
+L_('lesson','s2','Short vowels','حرکات','الحركات','Practise Fatha, Kasra and Damma in Qaida.','قاعدہ میں زبر، زیر اور پیش کی مشق کریں۔','تدرب على الفتحة والكسرة والضمة.'),
+L_('lesson','s3','Sukun and Shadda','جزم اور تشدید','السكون والشدة','Sukun stops on a letter; Shadda doubles it.','جزم پر حرف ساکن ہوتا ہے، تشدید پر دو بار پڑھا جاتا ہے۔','السكون وقف على الحرف والشدة تضعيفه.'),
+L_('lesson','s4','Read Al-Fatihah','سورۃ الفاتحہ پڑھیں','اقرأ الفاتحة','Open surah 1. Listen ayah by ayah and repeat.','سورۃ 1 کھولیں، ایک ایک آیت سنیں اور دہرائیں۔','استمع إلى السورة 1 آية آية.','1:1'),
+L_('tajweed','t1','Qalqalah','قلقلہ','القلقلة','ق ط ب ج د bounce when they carry sukun or you stop on them.','ق ط ب ج د ساکن ہوں تو آواز میں جنبش ہوتی ہے۔','اهتزاز حروف قطب جد عند سكونها.','112:1'),
+L_('tajweed','t2','Ghunnah','غنہ','الغنة','Noon or Meem with Shadda: nasal sound for two counts.','نون یا میم مشدد پر دو حرکت غنہ کریں۔','غنة بمقدار حركتين في النون والميم المشددتين.','108:1'),
+L_('tajweed','t3','Izhar','اظہار','الإظهار','Noon sakin or tanween before ء ه ع ح غ خ is read clearly.','نون ساکن یا تنوین کے بعد ء ه ع ح غ خ ہو تو صاف پڑھیں۔','إظهار النون عند حروف الحلق.','106:4'),
+L_('tajweed','t4','Idgham','ادغام','الإدغام','Noon sakin merges into ي ر م ل و ن (no ghunnah for ر ل).','نون ساکن ي ر م ل و ن میں ملتا ہے؛ ر ل میں غنہ نہیں۔','إدغام في حروف يرملون، بلا غنة في الراء واللام.','112:4'),
+L_('tajweed','t5','Iqlab','اقلاب','الإقلاب','Noon sakin before ب sounds like Meem, with ghunnah.','ب سے پہلے نون ساکن میم سے بدل کر غنہ ہوتا ہے۔','قلب النون ميمًا قبل الباء مع الغنة.','104:4'),
+L_('tajweed','t6','Madd','مد','المد','Natural madd is two counts; some madds are longer, as in this ayah.','مد اصلی دو حرکت ہے؛ بعض مد لمبے ہوتے ہیں، جیسے اس آیت میں۔','المد الطبيعي حركتان، وبعض المدود أطول كما في الآية.','1:7')];
+const all=tr=>[...base,...dbl].filter(x=>x.track==tr);
+function lessons(tr){m.innerHTML=`<h2>${tr=='lesson'?t('Lessons','اسباق','الدروس'):t('Tajweed','تجوید','التجويد')}</h2>`+all(tr).map((x,i)=>{const f=k=>esc(x[k+['en','ur','ar'][L]]||x[k+'en']);return `<div class="card"><h3>${i+1}. ${f('title_')}</h3><p>${f('body_')}</p>${x.ayah?`<div data-ayah="${esc(x.ayah)}"><button data-show>${t('Show example ayah','مثال دیکھیں','مثال')}</button></div>`:''}${x.audio_url?`<button data-play="${esc(x.audio_url)}">▶</button> `:''}${doneBtn(x.id)}</div>`}).join('')}
+
+const day=Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5),pick=a=>a[day%a.length];
+function home(){const total=all('lesson').length+all('tajweed').length,n=[...base,...dbl].filter(x=>done.has(x.id)).length;
+m.innerHTML=`<div class="arch"><h3>${t('Ayah of the day','آج کی آیت','آية اليوم')}</h3><div id="ay">…</div></div>
+<div class="card"><h3>${t('Quranic dua','قرآنی دعا','دعاء قرآني')}</h3><div id="du">…</div></div><div class="card"><h3>${t('Hadith','حدیث','حديث')}</h3><div id="ha">…</div></div>
+<div class="card"><h3>${t('Your progress','آپ کی پیش رفت','تقدمك')}</h3><progress value="${n}" max="${total}"></progress><p>${n}/${total} ${t('lessons','اسباق','دروس')} · ${[...done].filter(k=>k[0]=='q').length}/114 ${t('surahs','سورتیں','سور')}</p><div class="row"><button data-go="lessons">${t('Continue learning','سیکھنا جاری رکھیں','تابع التعلم')}</button><button data-go="quiz">${t('Quiz','کوئز','اختبار')}</button></div></div>`;
+ayah(pick(['2:152','2:286','3:159','13:28','14:7','39:53','65:3','94:5','2:186','29:69']),$('#ay'));
+ayah(pick(['2:201','20:114','17:24','3:8','25:74','14:40','23:118']),$('#du'));
+const el=$('#ha'),no=pick([1,10,13,5027,6018]),ed=['eng','urd','ara'][L];
+get(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${ed}-bukhari/${no}.min.json`).then(d=>el.innerHTML=`<p ${L==1?'lang="ur"':''} dir="auto">${esc(d.hadiths[0].text)}</p><small>Sahih al-Bukhari ${no}</small>`).catch(()=>el.textContent=t('Hadith unavailable','حدیث دستیاب نہیں','الحديث غير متاح'))}
+function qaida(){const mk=marks[qm][3];m.innerHTML=`<h2>${t('Arabic Qaida','عربی قاعدہ','القاعدة العربية')}</h2><div class="row">${marks.map((x,i)=>`<button data-mark="${i}" class="${i==qm?'p':''}">${x[L]}</button>`).join('')}</div><p>${t('Tap to hear (device voice). Confirm pronunciation with a teacher.','سننے کے لیے دبائیں (مشینی آواز)۔ تلفظ استاد سے درست کریں۔','اضغط للاستماع (صوت آلي). راجع النطق مع معلم.')}</p><div class="grid">${letters.map((l,i)=>`<button data-say="${mk?l[0]+mk:names[i]}" title="${l[1]}">${l[0]+mk}</button>`).join('')}</div><p>${doneBtn('a'+qm)}</p>`}
+async function quran(){load();try{surahs||=(await get(API+'surah')).data}catch{return fail()}if(tab!='quran')return;
+m.innerHTML=`<h2>${t('Quran','قرآن','القرآن')}</h2><div class="card"><h3>${t('Read by Juz / Para','پارہ کے حساب سے پڑھیں','القراءة حسب الجزء')}</h3><div class="grid" style="grid-template-columns:repeat(5,1fr)">${Array.from({length:30},(_,i)=>`<button data-juz="${i+1}" style="font:16px sans-serif">${i+1}</button>`).join('')}</div></div><input id="find" placeholder="${t('Search surah','سورت تلاش کریں','ابحث عن سورة')}">`+surahs.map(s=>`<button class="item" data-surah="${s.number}">${s.number}. ${esc(L?s.name:s.englishName)} <small>(${s.numberOfAyahs}) ${done.has('q'+s.number)?'✓':''}</small></button>`).join('');
+$('#find').oninput=e=>{const q=e.target.value.toLowerCase();document.querySelectorAll('[data-surah]').forEach(b=>b.hidden=!b.textContent.toLowerCase().includes(q))}}
+async function juz(n){stop();load();try{const [a,u,e,at,au]=(await get(API+'juz/'+n+eds())).data;if(tab!='quran')return;m.innerHTML=`<div class="row"><button data-go="quran">${t('All surahs / Juz','تمام سورتیں / پارے','كل السور / الأجزاء')}</button><button data-stop>■</button></div><h2>${t('Juz','پارہ','الجزء')} ${n}</h2>`+a.ayahs.map((x,i)=>`<div class="card">${verse(x,u.ayahs[i],e.ayahs[i],at.ayahs[i],au.ayahs[i])}</div>`).join('');scrollTo(0,0)}catch{fail()}}
+async function surah(n){stop();load();try{const [a,u,e,at,au]=(await get(API+'surah/'+n+eds())).data;if(tab!='quran')return;
+m.innerHTML=`<div class="row"><button data-go="quran">${t('All surahs','تمام سورتیں','كل السور')}</button><button class="p" id="pa">▶ ${t('Play surah','سورت سنیں','تشغيل السورة')}</button><button data-stop>■</button></div><h2 class="ar">${esc(a.name)}</h2><small>Jalandhry, Saheeh International, Alafasy (alquran.cloud)</small>`+a.ayahs.map((x,i)=>`<div class="card">${verse(x,u.ayahs[i],e.ayahs[i],at.ayahs[i],au.ayahs[i])}</div>`).join('')+doneBtn('q'+n);
+$('#pa').onclick=()=>play(au.ayahs.map(x=>x.audio));scrollTo(0,0)}catch{fail()}}
+let score=0,asked=0;
+function quiz(){const i=Math.random()*28|0,o=new Set([i]);while(o.size<4)o.add(Math.random()*28|0);
+m.innerHTML=`<h2>${t('Which letter is this?','یہ کون سا حرف ہے؟','ما هذا الحرف؟')}</h2><div class="card ar" style="text-align:center;font-size:80px">${letters[i][0]}</div>${[...o].sort(()=>Math.random()-.5).map(j=>`<button class="item" data-ans="${j==i?1:0}">${L?names[j]:letters[j][1]}</button>`).join('')}<p>${t('Score','نمبر','النتيجة')}: ${score}/${asked}</p>`}
+function me(){if(!sb){m.innerHTML=`<p class="card">${t('Guest mode: progress is saved on this device. Add Supabase keys in config.js to enable login.','مہمان موڈ: پیش رفت اسی فون میں محفوظ ہے۔','وضع الضيف: يُحفظ التقدم على هذا الجهاز.')}</p>`;return}
+if(!user){m.innerHTML=`<h2>${t('Log in','لاگ ان','تسجيل الدخول')}</h2><input id="em" type="email" placeholder="Email"><input id="pw" type="password" placeholder="Password (6+)"><div class="row"><button class="p" data-auth="signInWithPassword">${t('Log in','لاگ ان','دخول')}</button><button data-auth="signUp">${t('Create account','اکاؤنٹ بنائیں','إنشاء حساب')}</button></div><p id="msg"></p>`;return}
+m.innerHTML=`<h2>${esc(user.email)}</h2><p>${done.size} ${t('items completed','چیزیں مکمل','عناصر مكتملة')}</p><button data-out>${t('Log out','لاگ آؤٹ','خروج')}</button>`+(admin?adminUI():'')}
+const fields=['title_en','title_ur','title_ar','body_en','body_ur','body_ar','ayah','audio_url','sort'];
+let edit=null;
+function adminUI(){return `<h3>Admin: lessons</h3><select id="f_track"><option value="lesson">Lesson</option><option value="tajweed">Tajweed</option></select>${fields.map(f=>f.startsWith('body')?`<textarea id="f_${f}" placeholder="${f}"></textarea>`:`<input id="f_${f}" placeholder="${f=='ayah'?'ayah reference, e.g. 112:1':f}">`).join('')}<button class="p" data-save>Save lesson</button>`+dbl.map(x=>`<div class="card">${esc(x.title_en)} <button data-edit="${x.row}">Edit</button> <button data-del="${x.row}">Delete</button></div>`).join('')}
+async function sync(){if(!sb)return;const {data:{session}}=await sb.auth.getSession();user=session?.user||null;admin=false;
+const l=await sb.from('lessons').select('*').order('sort');dbl=(l.data||[]).map(x=>({...x,row:x.id,id:'db'+x.id}));
+if(user){admin=(await sb.from('profiles').select('role').eq('id',user.id).maybeSingle()).data?.role=='admin';const p=(await sb.from('progress').select('item')).data||[];p.forEach(x=>done.add(x.item));store.set('done',[...done])}}
+const views={home,qaida,quran,lessons:()=>lessons('lesson'),tajweed:()=>lessons('tajweed'),quiz,me};
+function render(){stop();document.documentElement.lang=['en','ur','ar'][L];document.documentElement.dir=L?'rtl':'ltr';document.body.classList.toggle('teach',teach);
+$('#mode').textContent=teach?t('Teacher','استاد','المعلم'):t('Self','خود','ذاتي');$('#lang').value=L;
+$('#nav').innerHTML=[['home','Home','ہوم','الرئيسية'],['qaida','Qaida','قاعدہ','القاعدة'],['quran','Quran','قرآن','القرآن'],['lessons','Lessons','اسباق','الدروس'],['tajweed','Tajweed','تجوید','التجويد'],['me','Me','میں','حسابي']].map(([k,...n])=>`<button data-go="${k}" class="${k==tab?'on':''}">${n[L]}</button>`).join('');views[tab]()}
+$('#lang').onchange=e=>{L=+e.target.value;store.set('lang',L);render()};
+$('#mode').onclick=()=>{teach=!teach;store.set('teach',teach);render()};
+document.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
+if(d.go){tab=d.go;render();scrollTo(0,0)}else if(d.play)play([d.play]);else if(d.say)say(d.say);else if('stop'in d)stop();
+else if(d.mark){qm=+d.mark;qaida()}else if(d.surah)surah(+d.surah);else if(d.juz)juz(+d.juz);else if('show'in d)ayah(b.parentNode.dataset.ayah,b.parentNode);
+else if(d.done){await mark(d.done);b.textContent='✓ '+t('Completed','مکمل','مكتمل')}
+else if('ans' in d){asked++;score+=+d.ans;b.textContent+=d.ans=='1'?' ✓':' ✗';document.querySelectorAll('[data-ans]').forEach(x=>{x.disabled=true;if(x.dataset.ans=='1')x.className='item p'});setTimeout(()=>tab=='quiz'&&quiz(),1200)}
+else if(d.auth){const r=await sb.auth[d.auth]({email:$('#em').value,password:$('#pw').value});if(r.error||!r.data.session){$('#msg').textContent=r.error?.message||'Check your email to confirm, then log in.';return}await sync();render()}
+else if('out'in d){await sb.auth.signOut();edit=null;await sync();render()}
+else if(d.edit){edit=+d.edit;const x=dbl.find(x=>x.row==edit);['track',...fields].forEach(f=>$('#f_'+f).value=x[f]??'');$('#f_track').scrollIntoView()}
+else if('save'in d||d.del){if(d.del&&!confirm('Delete this lesson?'))return;let q=sb.from('lessons');
+if(d.del)q=q.delete().eq('id',d.del);else{const o=Object.fromEntries(['track',...fields].map(f=>[f,$('#f_'+f).value.trim()]));o.sort=+o.sort||0;if(!o.title_en)return alert('English title is required');q=edit?q.update(o).eq('id',edit):q.insert(o)}
+const {error}=await q;if(error)return alert(error.message);edit=null;await sync();render()}};
+render();sync().then(()=>{if(['home','lessons','tajweed','me'].includes(tab))render()}).catch(()=>{});
+</script></body></html>
