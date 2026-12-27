@@ -27,9 +27,36 @@ let L=+store.get('lang',0),teach=store.get('teach',false),tab='home',user=null,a
 const t=(en,ur,ar)=>[en,ur,ar][L];
 const sb=window.NOOR?.url&&window.supabase?supabase.createClient(NOOR.url,NOOR.key):null;
 const player=new Audio();
-function stop(){player.pause();speechSynthesis?.cancel();run++}
-function play(urls){stop();const id=run,list=teach?urls.flatMap(u=>[u,u,u]):urls;let i=0;const next=()=>{if(id!==run||i>=list.length)return;player.src=list[i++];player.play().catch(()=>{})};player.onended=next;next()}
-function say(text){stop();if(!window.speechSynthesis)return alert('No speech support');const v=speechSynthesis.getVoices().find(v=>v.lang.startsWith('ar'));for(let i=0;i<(teach?3:1);i++){const u=new SpeechSynthesisUtterance(text);u.lang='ar-SA';u.rate=.7;if(v)u.voice=v;speechSynthesis.speak(u)}}
+const synth=window.speechSynthesis||null;
+let audioNoticeAt=0;
+function stop(){player.pause();player.onended=null;if(synth)synth.cancel();run++}
+function play(urls){
+ stop();const id=run,list=teach?urls.flatMap(u=>[u,u,u]):urls;let i=0;
+ const next=()=>{if(id!==run||i>=list.length)return;player.src=list[i++];player.play().catch(()=>{if(id===run){const now=Date.now();if(now-audioNoticeAt>2500){audioNoticeAt=now;alert('Audio could not start. Check your internet connection and tap Listen again.')}}})};
+ player.onended=next;player.onerror=()=>{if(id===run){const now=Date.now();if(now-audioNoticeAt>2500){audioNoticeAt=now;alert('This audio could not be loaded. Please try again.')}}};next()
+}
+function say(text){
+ stop();
+ if(!synth){alert('Your browser does not support speech. Use the full alphabet recording or another browser.');return}
+ const id=run;
+ const speak=()=>{
+  if(id!==run)return;
+  const voices=synth.getVoices();
+  const voice=voices.find(v=>/^ar([-_]|$)/i.test(v.lang))||voices.find(v=>v.lang.toLowerCase().startsWith('ar'));
+  if(!voice){alert('Arabic speech voice is not installed on this phone. Install/enable an Arabic text-to-speech voice in Android settings, or use the full alphabet recording.');return}
+  let count=teach?3:1;
+  const next=()=>{
+   if(id!==run||count<=0)return;
+   const u=new SpeechSynthesisUtterance(text);u.lang=voice.lang||'ar-SA';u.voice=voice;u.rate=.72;
+   u.onend=()=>{count--;next()};
+   u.onerror=()=>{if(id===run)alert('Arabic speech failed. Please check the phone speech settings.')};
+   synth.speak(u)
+  };
+  next()
+ };
+ if(synth.getVoices().length)speak();
+ else {synth.onvoiceschanged=()=>{synth.onvoiceschanged=null;speak()};setTimeout(()=>{if(id===run&&synth.getVoices().length)speak()},900)}
+}
 async function get(u){const r=await fetch(u);if(!r.ok)throw 0;return r.json()}
 const load=()=>m.innerHTML='<p>…</p>';
 const fail=()=>{m.innerHTML=`<p class="card">${t('Could not load. Check your internet and try again.','لوڈ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔','تعذر التحميل. تحقق من الإنترنت.')}</p><button onclick="render()">↻</button>`};
