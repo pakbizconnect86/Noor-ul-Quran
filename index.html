@@ -95,7 +95,7 @@ $('#nav').innerHTML=[['home','Home','ہوم','الرئيسية'],['qaida','Qaida
 $('#lang').onchange=e=>{L=+e.target.value;store.set('lang',L);render()};
 $('#mode').onclick=()=>{teach=!teach;store.set('teach',teach);render()};
 document.onclick=async e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;
-if(d.go){tab=d.go;render();scrollTo(0,0)}else if(d.play)play([d.play]);else if(d.say)say(d.say);else if('stop'in d)stop();
+if(d.go){tab=d.go;render();scrollTo(0,0)}else if(d.play)play([d.play]);else if(d.alpha)play([d.alpha]);else if(d.say)say(d.say);else if('stop'in d)stop();
 else if(d.mark){qm=+d.mark;qaida()}else if(d.surah)surah(+d.surah);else if(d.juz)juz(+d.juz);else if('show'in d)ayah(b.parentNode.dataset.ayah,b.parentNode);
 else if(d.done){await mark(d.done);b.textContent='✓ '+t('Completed','مکمل','مكتمل')}
 else if('ans' in d){asked++;score+=+d.ans;b.textContent+=d.ans=='1'?' ✓':' ✗';document.querySelectorAll('[data-ans]').forEach(x=>{x.disabled=true;if(x.dataset.ans=='1')x.className='item p'});setTimeout(()=>tab=='quiz'&&quiz(),1200)}
