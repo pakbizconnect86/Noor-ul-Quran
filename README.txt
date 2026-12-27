@@ -5,4 +5,4 @@ Noor-ul-Quran
 Sources: Quran text, translations (Jalandhry, Saheeh International), recitation (Alafasy): alquran.cloud.
 Hadith: Sahih al-Bukhari via github.com/fawazahmed0/hadith-api. Check licence terms before commercial use.
 Before teaching: have a qualified teacher review the Qaida and Tajweed wording.
-Qaida audio uses the device's Arabic voice (machine speech). Replace with a teacher's recordings for correct makharij.
+Qaida: the full-alphabet listening button uses the public-domain recording by M. Abuhelwa on Wikimedia Commons (https://commons.wikimedia.org/wiki/File:Arabic_alphabet_(31s,_80kbps).ogg). Individual letter buttons currently use the device's Arabic speech voice; this is a practice aid, not a substitute for a qualified teacher or authentic makharij recordings.
