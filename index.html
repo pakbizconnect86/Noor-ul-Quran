@@ -71,7 +71,7 @@ async function getHadith(edition,no){
 const load=()=>m.innerHTML='<p>…</p>';
 const fail=()=>{m.innerHTML=`<p class="card">${t('Could not load. Check your internet and try again.','لوڈ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔','تعذر التحميل. تحقق من الإنترنت.')}</p><button onclick="render()">↻</button>`};
 const eds=()=>'/editions/quran-uthmani,ur.jalandhry,en.sahih,ar.muyassar,ar.alafasy';
-function verse(a,u,e,at,au){const tr=L==1?u:L==2?at:e;return `<p class="ar" lang="ar">${esc(a.text)} ﴿${a.numberInSurah}﴾</p><p class="tr" ${L==1?'lang="ur" dir="rtl"':L==2?'lang="ar" dir="rtl"':''}>${esc(tr.text)}</p><button data-play="${esc(au.audio)}">▶</button>`}
+function verse(a,u,e,at,au){const tr=L==1?u:e;return `<p class="ar" lang="ar">${esc(a.text)} ﴿${a.numberInSurah}﴾</p>${L==2?'':`<p class="tr" ${L==1?'lang="ur" dir="rtl"':''}>${esc(tr.text)}</p>`}<button data-play="${esc(au.audio)}" aria-label="Play recitation">▶</button>`}
 async function ayah(ref,el){try{const [a,u,e,at,au]=(await get(API+'ayah/'+ref+eds())).data;el.innerHTML=verse(a,u,e,at,au)+` <small>${esc(a.surah.englishName)} ${a.surah.number}:${a.numberInSurah}</small>`}catch{el.textContent=t('Ayah unavailable offline','آیت دستیاب نہیں','الآية غير متاحة')}}
 function persistDone(){const key=progressOwner==='guest'?'done_guest':'done_user_'+progressOwner;store.set(key,[...done]);if(progressOwner==='guest')store.set('done',[...done])}
 async function mark(k){done.add(k);persistDone();if(user&&sb){const {error}=await sb.from('progress').upsert({user_id:user.id,item:k});if(error)console.warn('Progress sync failed:',error.message)}}
