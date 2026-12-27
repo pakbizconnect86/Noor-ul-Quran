@@ -58,6 +58,16 @@ function say(text){
  else {synth.onvoiceschanged=()=>{synth.onvoiceschanged=null;speak()};setTimeout(()=>{if(id===run&&synth.getVoices().length)speak()},900)}
 }
 async function get(u){const r=await fetch(u);if(!r.ok)throw 0;return r.json()}
+async function getHadith(edition,no){
+ const paths=[
+  `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition}/${no}.min.json`,
+  `https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${edition}/${no}.json`,
+  `https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/${edition}/${no}.min.json`,
+  `https://raw.githubusercontent.com/fawazahmed0/hadith-api/1/editions/${edition}/${no}.json`
+ ];
+ for(const url of paths){try{return await get(url)}catch{}}
+ throw new Error('Hadith source unavailable')
+}
 const load=()=>m.innerHTML='<p>…</p>';
 const fail=()=>{m.innerHTML=`<p class="card">${t('Could not load. Check your internet and try again.','لوڈ نہیں ہو سکا۔ انٹرنیٹ چیک کریں۔','تعذر التحميل. تحقق من الإنترنت.')}</p><button onclick="render()">↻</button>`};
 const eds=()=>'/editions/quran-uthmani,ur.jalandhry,en.sahih,ar.muyassar,ar.alafasy';
@@ -94,7 +104,7 @@ m.innerHTML=`<div class="arch"><h3>${t('Ayah of the day','آج کی آیت','آ�
 ayah(pick(['2:152','2:286','3:159','13:28','14:7','39:53','65:3','94:5','2:186','29:69']),$('#ay'));
 ayah(pick(['2:201','20:114','17:24','3:8','25:74','14:40','23:118']),$('#du'));
 const el=$('#ha'),no=pick([1,10,13,5027,6018]),ed=['eng','urd','ara'][L];
-get(`https://cdn.jsdelivr.net/gh/fawazahmed0/hadith-api@1/editions/${ed}-bukhari/${no}.min.json`).then(d=>el.innerHTML=`<p ${L==1?'lang="ur"':''} dir="auto">${esc(d.hadiths[0].text)}</p><small>Sahih al-Bukhari ${no}</small>`).catch(()=>el.textContent=t('Hadith unavailable','حدیث دستیاب نہیں','الحديث غير متاح'))}
+getHadith(`${ed}-bukhari`,no).then(d=>{const h=d.hadiths?.[0];if(!h)throw new Error('Hadith not found');el.innerHTML=`<p ${L==1?'lang="ur"':''} dir="auto">${esc(h.text)}</p><small>Sahih al-Bukhari ${no}</small>`}).catch(()=>el.textContent=t('Hadith source is temporarily unavailable.','حدیث کا ماخذ عارضی طور پر دستیاب نہیں۔','مصدر الحديث غير متاح مؤقتًا.'))}
 function qaida(){const mk=marks[qm][3];m.innerHTML=`<h2>${t('Arabic Qaida','عربی قاعدہ','القاعدة العربية')}</h2><div class="row">${marks.map((x,i)=>`<button data-mark="${i}" class="${i==qm?'p':''}">${x[L]}</button>`).join('')}</div><div class="card"><button class="p" data-alpha="https://upload.wikimedia.org/wikipedia/commons/e/ef/Arabic_alphabet_%2831s%2C_80kbps%29.ogg">▶ ${t('Listen to full Arabic alphabet','پورے عربی حروف سنیں','استمع إلى الحروف العربية كاملة')}</button><p><small>${t('Public-domain alphabet recording. Individual letter buttons below use your device Arabic voice; ask a qualified teacher to confirm makharij.','یہ عوامی ڈومین کی مکمل حروف والی ریکارڈنگ ہے۔ نیچے ہر حرف کا بٹن فون کی عربی آواز استعمال کرتا ہے؛ مخارج استاد سے درست کریں۔','تسجيل كامل للحروف في الملكية العامة. أزرار الحروف تستخدم صوت الجهاز؛ راجع المخارج مع معلم.')}</small></p><small>Recording: M. Abuhelwa · Public domain · <a href="https://commons.wikimedia.org/wiki/File:Arabic_alphabet_(31s,_80kbps).ogg" target="_blank" rel="noopener">Wikimedia Commons source</a></small></div><div class="grid">${letters.map((l,i)=>`<button data-say="${mk?l[0]+mk:names[i]}" title="${l[1]}">${l[0]+mk}</button>`).join('')}</div><p>${doneBtn('a'+qm)}</p>`}
 async function quran(){load();try{surahs||=(await get(API+'surah')).data}catch{return fail()}if(tab!='quran')return;
 m.innerHTML=`<h2>${t('Quran','قرآن','القرآن')}</h2><div class="card"><h3>${t('Read by Juz / Para','پارہ کے حساب سے پڑھیں','القراءة حسب الجزء')}</h3><div class="grid" style="grid-template-columns:repeat(5,1fr)">${Array.from({length:30},(_,i)=>`<button data-juz="${i+1}" style="font:16px sans-serif">${i+1}</button>`).join('')}</div></div><input id="find" placeholder="${t('Search surah','سورت تلاش کریں','ابحث عن سورة')}">`+surahs.map(s=>`<button class="item" data-surah="${s.number}">${s.number}. ${esc(L?s.name:s.englishName)} <small>(${s.numberOfAyahs}) ${done.has('q'+s.number)?'✓':''}</small></button>`).join('');
